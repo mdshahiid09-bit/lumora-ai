@@ -24,13 +24,13 @@ sealed interface ValidatedEditorToolCall {
     data class AddText(val text: String, val fontSizeSp: Float, val colorHex: String) : ValidatedEditorToolCall {
         override val toolName = "add_text"
         override val isDestructive = false
-        override val summary = "Add text layer: "$text""
+        override val summary = "Add text layer: '$text'"
     }
 
     data class UpdateText(val text: String) : ValidatedEditorToolCall {
         override val toolName = "update_text"
         override val isDestructive = false
-        override val summary = "Update selected text to "$text""
+        override val summary = "Update selected text to '$text'"
     }
 
     data class DeleteLayer(val layerId: String?) : ValidatedEditorToolCall {
@@ -102,7 +102,7 @@ sealed interface ValidatedEditorToolCall {
     data class StartAiEdit(val prompt: String) : ValidatedEditorToolCall {
         override val toolName = "start_ai_edit"
         override val isDestructive = false
-        override val summary = "Start AI Edit with prompt: "$prompt""
+        override val summary = "Start AI Edit with prompt: '$prompt'"
     }
 
     data class ExportDesign(val format: String) : ValidatedEditorToolCall {

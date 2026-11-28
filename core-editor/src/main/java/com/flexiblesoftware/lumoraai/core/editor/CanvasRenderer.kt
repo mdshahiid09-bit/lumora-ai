@@ -178,8 +178,7 @@ class CanvasRenderer @Inject constructor(
             }
         }
 
-        val lines = layer.text.split("
-")
+        val lines = layer.text.split("\n")
         val lineHeight = paint.fontSpacing * layer.lineSpacingMultiplier
         val totalHeight = lineHeight * lines.size
         val maxWidth = lines.maxOfOrNull { paint.measureText(it) } ?: 100f

@@ -105,8 +105,7 @@ class GeminiAssistantEngine @Inject constructor(
         when (val result = restClient.generateContent(key, modelId, request)) {
             is AppResult.Success -> {
                 val candidateParts = result.data.candidates.firstOrNull()?.content?.parts.orEmpty()
-                val text = candidateParts.mapNotNull { it.text }.joinToString("
-").trim()
+                val text = candidateParts.mapNotNull { it.text }.joinToString("\n").trim()
                 val toolCalls = candidateParts.mapNotNull { part ->
                     part.functionCall?.let { fc ->
                         AssistantToolRegistry.validate(fc.name, fc.args).getOrNull()
@@ -208,8 +207,7 @@ class GeminiImageEditEngine @Inject constructor(
             is AppResult.Success -> {
                 val resParts = response.data.candidates.firstOrNull()?.content?.parts.orEmpty()
                 val imagePart = resParts.firstOrNull { it.inlineData != null }?.inlineData
-                val textPart = resParts.mapNotNull { it.text }.joinToString("
-").takeIf { it.isNotBlank() }
+                val textPart = resParts.mapNotNull { it.text }.joinToString("\n").takeIf { it.isNotBlank() }
 
                 if (imagePart == null) {
                     recordHistory(projectId, prompt, modelId, operationType, "NO_IMAGE_RETURNED")

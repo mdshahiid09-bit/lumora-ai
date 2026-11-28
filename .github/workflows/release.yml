@@ -107,9 +107,9 @@ jobs:
           mkdir -p release-dist
           cp app/build/outputs/apk/release/app-release.apk "release-dist/${{ steps.meta.outputs.apk_name }}"
           cp app/build/outputs/bundle/release/app-release.aab "release-dist/${{ steps.meta.outputs.aab_name }}"
-          SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
-          echo "${SHA256}  ${{ steps.meta.outputs.apk_name }}" > "release-dist/${{ steps.meta.outputs.apk_name }}.sha256"
-          PUBLISHED_AT=$(date -u +"%Y-%m-%d")
+          export APK_SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
+          echo "${APK_SHA256}  ${{ steps.meta.outputs.apk_name }}" > "release-dist/${{ steps.meta.outputs.apk_name }}.sha256"
+          export PUBLISHED_AT=$(date -u +"%Y-%m-%d")
 
           python3 - << 'PYEOF'
           import json, os
@@ -132,8 +132,8 @@ jobs:
 
       - name: Compute Real SHA-256 Into Manifest
         run: |
-          SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
-          PUBLISHED_AT=$(date -u +"%Y-%m-%d")
+          export APK_SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
+          export PUBLISHED_AT=$(date -u +"%Y-%m-%d")
           python3 -c '
           import json, sys
           p = "release-dist/update-manifest.json"
