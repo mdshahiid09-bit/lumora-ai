@@ -1,0 +1,6 @@
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+-keep class com.flexiblesoftware.lumoraai.core.model.** { *; }
+-keep class com.flexiblesoftware.lumoraai.core.network.** { *; }
+-keep class com.flexiblesoftware.lumoraai.core.update.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

@@ -1,0 +1,31 @@
+package com.flexiblesoftware.lumoraai.navigation
+
+object LumoraRoutes {
+    const val SPLASH = "splash"
+    const val ONBOARDING = "onboarding"
+    const val HOME = "home"
+    const val NEW_PROJECT = "new_project"
+    const val IMAGE_PICKER = "image_picker"
+    const val AI_EDITOR = "ai_editor"
+    const val MAGIC_EDITOR = "magic_editor"
+    const val OBJECT_SELECTION = "object_selection"
+    const val BACKGROUND_EDITOR = "background_editor"
+    const val MANUAL_EDITOR = "manual_editor"
+    const val TEXT_EDITOR = "text_editor"
+    const val LAYER_MANAGER = "layer_manager"
+    const val FILTERS_EFFECTS = "filters_effects"
+    const val STICKERS_ASSETS = "stickers_assets"
+    const val AI_ASSISTANT = "ai_assistant"
+    const val AI_HISTORY = "ai_history"
+    const val PROJECT_LIBRARY = "project_library"
+    const val PROJECT_DETAILS = "project_details/{projectId}"
+    const val EXPORT = "export"
+    const val DOWNLOAD_MANAGER = "download_manager"
+    const val MANDATORY_UPDATE = "mandatory_update"
+    const val OPTIONAL_UPDATE = "optional_update"
+    const val UPDATE_VERIFICATION = "update_verification"
+    const val SETTINGS = "settings"
+    const val ABOUT = "about"
+
+    fun projectDetails(projectId: String) = "project_details/$projectId"
+}

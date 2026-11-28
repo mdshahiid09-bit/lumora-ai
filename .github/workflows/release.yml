@@ -1,0 +1,168 @@
+name: Signed Android Release & Manifest
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Semantic version name (e.g. 1.0.1)'
+        required: true
+        type: string
+      version_code:
+        description: 'Monotonic integer versionCode (e.g. 2)'
+        required: true
+        type: string
+      mandatory:
+        description: 'Mark release as mandatory update'
+        required: false
+        default: false
+        type: boolean
+      min_supported_version_code:
+        description: 'Minimum supported versionCode'
+        required: false
+        default: '1'
+        type: string
+      release_notes:
+        description: 'Release notes shown in the in-app updater'
+        required: false
+        default: 'Performance improvements and bug fixes.'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build Signed APK & AAB, Generate Checksum & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Resolve Version Metadata
+        id: meta
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VNAME="${{ inputs.version_name }}"
+            VCODE="${{ inputs.version_code }}"
+            MANDATORY="${{ inputs.mandatory }}"
+            MIN_VCODE="${{ inputs.min_supported_version_code }}"
+            NOTES="${{ inputs.release_notes }}"
+            TAG="v${VNAME}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            VNAME="${TAG#v}"
+            VCODE="${GITHUB_RUN_NUMBER}"
+            MANDATORY="false"
+            MIN_VCODE="1"
+            NOTES="Release ${TAG}"
+          fi
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+          echo "mandatory=${MANDATORY}" >> "$GITHUB_OUTPUT"
+          echo "min_supported_version_code=${MIN_VCODE}" >> "$GITHUB_OUTPUT"
+          echo "release_notes=${NOTES}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=LumoraAI-v${VNAME}.apk" >> "$GITHUB_OUTPUT"
+          echo "aab_name=LumoraAI-v${VNAME}.aab" >> "$GITHUB_OUTPUT"
+
+      - name: Decode Signing Keystore from Secret
+        run: |
+          if [ -z "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is not configured." >&2
+            exit 1
+          fi
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/lumora-release.jks"
+
+      - name: Run Unit Tests & Lint Before Release
+        run: gradle testDebugUnitTest :app:lintRelease --stacktrace
+
+      - name: Build Signed Release APK and AAB
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lumora-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          gradle :app:assembleRelease :app:bundleRelease             -PLUMORA_VERSION_NAME="${{ steps.meta.outputs.version_name }}"             -PLUMORA_VERSION_CODE="${{ steps.meta.outputs.version_code }}"             --stacktrace
+
+      - name: Stage Release Assets, Compute SHA-256 & Generate update-manifest.json
+        id: package
+        run: |
+          mkdir -p release-dist
+          cp app/build/outputs/apk/release/app-release.apk "release-dist/${{ steps.meta.outputs.apk_name }}"
+          cp app/build/outputs/bundle/release/app-release.aab "release-dist/${{ steps.meta.outputs.aab_name }}"
+          SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
+          echo "${SHA256}  ${{ steps.meta.outputs.apk_name }}" > "release-dist/${{ steps.meta.outputs.apk_name }}.sha256"
+          PUBLISHED_AT=$(date -u +"%Y-%m-%d")
+
+          python3 - << 'PYEOF'
+          import json, os
+          manifest = {
+              "versionName": "${{ steps.meta.outputs.version_name }}",
+              "versionCode": int("${{ steps.meta.outputs.version_code }}"),
+              "mandatory": "${{ steps.meta.outputs.mandatory }}".lower() == "true",
+              "minimumSupportedVersionCode": int("${{ steps.meta.outputs.min_supported_version_code }}"),
+              "releaseNotes": os.environ["RELEASE_NOTES"],
+              "apkAssetName": "${{ steps.meta.outputs.apk_name }}",
+              "sha256": os.environ["APK_SHA256"],
+              "publishedAt": os.environ["PUBLISHED_AT"],
+          }
+          with open("release-dist/update-manifest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2)
+          PYEOF
+        env:
+          APK_SHA256: ""
+          RELEASE_NOTES: ${{ steps.meta.outputs.release_notes }}
+
+      - name: Compute Real SHA-256 Into Manifest
+        run: |
+          SHA256=$(sha256sum "release-dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
+          PUBLISHED_AT=$(date -u +"%Y-%m-%d")
+          python3 -c '
+          import json, sys
+          p = "release-dist/update-manifest.json"
+          d = json.load(open(p))
+          d["sha256"] = sys.argv[1]
+          d["publishedAt"] = sys.argv[2]
+          json.dump(d, open(p, "w"), indent=2)
+          ' "$SHA256" "$PUBLISHED_AT"
+          cat release-dist/update-manifest.json
+
+      - name: Cleanup Temporary Keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/lumora-release.jks"
+
+      - name: Upload Release Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumora-ai-release-${{ steps.meta.outputs.version_name }}
+          path: release-dist/*
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Lumora AI v${{ steps.meta.outputs.version_name }}
+          body: ${{ steps.meta.outputs.release_notes }}
+          generate_release_notes: true
+          files: |
+            release-dist/${{ steps.meta.outputs.apk_name }}
+            release-dist/${{ steps.meta.outputs.aab_name }}
+            release-dist/${{ steps.meta.outputs.apk_name }}.sha256
+            release-dist/update-manifest.json
